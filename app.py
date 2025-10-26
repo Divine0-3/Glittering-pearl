@@ -157,6 +157,66 @@ def add_product():
         print(f"Error adding product: {str(e)}")
         return jsonify({'error': str(e)}), 400
 
+
+@app.route('/api/products/<int:product_id>', methods=['PUT'])
+def update_product(product_id):
+    content, sha = get_github_file_content()
+    if content is None:
+        return jsonify({'error': 'Failed to load data'}), 500
+
+    try:
+        product = next((p for p in content['products'] if p['id'] == product_id), None)
+        if product is None:
+            return jsonify({'error': 'Product not found'}), 404
+
+        # Update fields if present
+        name = request.form.get('name')
+        price = request.form.get('price')
+        category = request.form.get('category')
+        description = request.form.get('description')
+        image_url = request.form.get('image')
+        color_value = request.form.get('color')
+
+        precious_set_map = {
+            'white': 'Freshwater White Pearls',
+            'black': 'Freshwater Black Pearls',
+            'rare': 'Rarest Pearls',
+            'gemstones': 'Precious Gemstones',
+            'south-pacific': 'South Pacific Shell Pearls'
+        }
+
+        if name is not None:
+            product['name'] = name
+        if price:
+            try:
+                product['price'] = int(float(price))
+            except ValueError:
+                pass
+        if category is not None:
+            product['category'] = category
+        if description is not None:
+            product['description'] = description
+        if image_url:
+            product['image'] = image_url
+        if color_value:
+            product['precious_set'] = precious_set_map.get(color_value, color_value)
+
+        # Discount percentage
+        if 'discountPercentage' in request.form:
+            try:
+                product['discountPercentage'] = int(request.form.get('discountPercentage'))
+            except Exception:
+                product.pop('discountPercentage', None)
+
+        if update_github_file(content, sha):
+            update_product_names(content)
+            return jsonify({'message': 'Product updated successfully', 'product': product})
+        else:
+            return jsonify({'error': 'Failed to update data'}), 500
+    except Exception as e:
+        print(f"Error updating product: {str(e)}")
+        return jsonify({'error': str(e)}), 400
+
 @app.route('/api/products/<int:product_id>', methods=['DELETE'])
 def delete_product(product_id):
     content, sha = get_github_file_content()
@@ -209,6 +269,30 @@ def add_category():
 
     except Exception as e:
         print(f"Error adding category: {str(e)}")
+        return jsonify({'error': str(e)}), 400
+
+
+@app.route('/api/categories/<int:category_id>', methods=['PUT'])
+def update_category(category_id):
+    content, sha = get_github_file_content()
+    if content is None:
+        return jsonify({'error': 'Failed to load data'}), 500
+
+    try:
+        category = next((c for c in content['categories'] if c['id'] == category_id), None)
+        if category is None:
+            return jsonify({'error': 'Category not found'}), 404
+
+        name = request.form.get('categoryName')
+        if name is not None:
+            category['name'] = name
+
+        if update_github_file(content, sha):
+            return jsonify({'message': 'Category updated successfully', 'category': category})
+        else:
+            return jsonify({'error': 'Failed to update data'}), 500
+    except Exception as e:
+        print(f"Error updating category: {str(e)}")
         return jsonify({'error': str(e)}), 400
 
 @app.route('/api/categories/<int:category_id>', methods=['DELETE'])
@@ -291,6 +375,57 @@ def add_offer():
         print(f"Error adding offer: {str(e)}")
         return jsonify({'error': str(e)}), 400
 
+
+@app.route('/api/offers/<int:offer_id>', methods=['PUT'])
+def update_offer(offer_id):
+    content, sha = get_github_file_content()
+    if content is None:
+        return jsonify({'error': 'Failed to load data'}), 500
+
+    try:
+        offer = next((o for o in content['offers'] if o['id'] == offer_id), None)
+        if offer is None:
+            return jsonify({'error': 'Offer not found'}), 404
+
+        title = request.form.get('offerTitle')
+        tagline = request.form.get('offerTagline')
+        tag = request.form.get('offerTag')
+        image_url = request.form.get('image') or request.form.get('offerImageUrl')
+
+        if title is not None:
+            offer['title'] = title
+        if tagline is not None:
+            offer['tagline'] = tagline
+        if tag is not None:
+            offer['tag'] = tag
+        if image_url:
+            offer['image'] = image_url
+
+        if 'discountPercentage' in request.form:
+            try:
+                offer['discountPercentage'] = int(request.form.get('discountPercentage'))
+            except Exception:
+                offer.pop('discountPercentage', None)
+
+        if 'products' in request.form:
+            try:
+                products = json.loads(request.form['products'])
+                valid_products = []
+                for product_id in products:
+                    if any(p['id'] == product_id for p in content['products']):
+                        valid_products.append(product_id)
+                offer['products'] = valid_products
+            except json.JSONDecodeError:
+                return jsonify({'error': 'Invalid products data'}), 400
+
+        if update_github_file(content, sha):
+            return jsonify({'message': 'Offer updated successfully', 'offer': offer})
+        else:
+            return jsonify({'error': 'Failed to update data'}), 500
+    except Exception as e:
+        print(f"Error updating offer: {str(e)}")
+        return jsonify({'error': str(e)}), 400
+
 @app.route('/api/offers/<int:offer_id>', methods=['DELETE'])
 def delete_offer(offer_id):
     content, sha = get_github_file_content()
@@ -364,6 +499,52 @@ def add_occasion():
 
     except Exception as e:
         print(f"Error adding occasion: {str(e)}")
+        return jsonify({'error': str(e)}), 400
+
+
+@app.route('/api/occasions/<int:occasion_id>', methods=['PUT'])
+def update_occasion(occasion_id):
+    content, sha = get_github_file_content()
+    if content is None:
+        return jsonify({'error': 'Failed to load data'}), 500
+
+    try:
+        occasion = next((o for o in content['occasions'] if o['id'] == occasion_id), None)
+        if occasion is None:
+            return jsonify({'error': 'Occasion not found'}), 404
+
+        # Update fields if provided
+        name = request.form.get('occasionName')
+        tagline = request.form.get('occasionTagline')
+        image_url = request.form.get('image') or request.form.get('occasionImageUrl')
+
+        if name is not None:
+            occasion['name'] = name
+        if tagline is not None:
+            occasion['tagline'] = tagline
+        if image_url:
+            occasion['image'] = image_url
+
+        # Update products if provided
+        if 'products' in request.form:
+            try:
+                products = json.loads(request.form['products'])
+                # Verify product IDs exist
+                valid_products = []
+                for product_id in products:
+                    if any(p['id'] == product_id for p in content['products']):
+                        valid_products.append(product_id)
+                occasion['products'] = valid_products
+            except json.JSONDecodeError:
+                return jsonify({'error': 'Invalid products data'}), 400
+
+        if update_github_file(content, sha):
+            return jsonify({'message': 'Occasion updated successfully', 'occasion': occasion})
+        else:
+            return jsonify({'error': 'Failed to update data'}), 500
+
+    except Exception as e:
+        print(f"Error updating occasion: {str(e)}")
         return jsonify({'error': str(e)}), 400
 
 @app.route('/api/occasions/<int:occasion_id>', methods=['DELETE'])
