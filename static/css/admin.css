@@ -135,18 +135,18 @@ button[type="submit"]:disabled {
     line-height: 1.4;
 }
 
-.delete-button {
+.product-card .delete-button {
+    /* scoped product-card delete button (was full-width). Keep visual but not force sizing here.
+       Sizing/padding for action rows comes from .action-button */
     background: #ff4444;
     color: white;
     border: none;
-    padding: 8px 15px;
-    border-radius: 4px;
+    padding: 0.55rem 0.7rem;
+    border-radius: 6px;
     cursor: pointer;
-    width: 100%;
-    margin-top: 10px;
 }
 
-.delete-button:hover {
+.product-card .delete-button:hover {
     background: #cc0000;
 }
 
@@ -277,3 +277,111 @@ button[type="submit"]:disabled {
 .selected-product .remove-product:hover {
     background-color: #ffebee;
 } 
+
+/* Centralized admin UI helpers (moved from injected JS) */
+
+@keyframes slideIn {
+    from { transform: translateX(100%); opacity: 0; }
+    to { transform: translateX(0); opacity: 1; }
+}
+@keyframes slideOut {
+    from { transform: translateX(0); opacity: 1; }
+    to { transform: translateX(100%); opacity: 0; }
+}
+
+.message {
+    font-weight: 500;
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    padding: 15px 25px;
+    border-radius: 4px;
+    z-index: 1000;
+    animation: slideIn 0.3s ease-out;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+}
+.message.success {
+    background-color: #dff0d8;
+    color: #3c763d;
+    border: 1px solid #d6e9c6;
+}
+.message.error {
+    background-color: #f2dede;
+    color: #a94442;
+    border: 1px solid #ebccd1;
+}
+
+/* Shared action button sizing and layout */
+.action-button {
+    box-sizing: border-box;
+    flex: 1 1 auto;
+    padding: 0.55rem 0.7rem;
+    border-radius: 6px;
+    font-size: 0.95rem;
+    cursor: pointer;
+    border: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    min-height: 40px; /* ensure consistent height across buttons */
+    line-height: 1;    /* prevent baseline shift */
+}
+
+.product-actions, .category-actions, .offer-actions, .occasion-actions {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+}
+
+/* Button color variants (keep colors distinct but sizing identical) */
+.edit-button {
+    background-color: #3498db;
+    color: white;
+}
+.edit-button:hover { background-color: #2a80b9; }
+
+.delete-button {
+    background-color: #e74c3c;
+    color: white;
+}
+.delete-button:hover { background-color: #c0392b; }
+
+/* Admin occasions list: grid layout and card styling */
+#occasionsList {
+    display: grid;
+    /* use fixed column width so the grid can be centered and not stretched */
+    grid-template-columns: repeat(auto-fit, minmax(320px, 320px));
+    gap: 1rem;
+    justify-content: center;
+}
+
+.occasion-card {
+    background: white;
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.06);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+}
+.occasion-card:hover { transform: translateY(-6px); box-shadow: 0 12px 30px rgba(0,0,0,0.09); }
+
+.occasion-image { width: 100%; height: 220px; overflow: hidden; background: #f4f4f4; }
+.occasion-image img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+.occasion-details { padding: 0.5rem 0.75rem 0.75rem 0.75rem; display:flex; flex-direction:column; gap:0.35rem; flex:0 1 auto; }
+.occasion-details h3 { margin:0; color:#2c3e50; font-size:1rem; line-height:1.2; font-weight:600; }
+.occasion-details .tagline { color:#666; font-style:italic; margin:0; font-size:0.9rem; line-height:1.2; max-height:2.4em; overflow:hidden; }
+.occasion-card { width: 100%; }
+
+.occasion-actions { padding: 0.5rem 0.75rem 0.9rem 0.75rem; }
+
+/* Make selected-product remove button stable */
+.selected-product .remove-product { flex-shrink: 0; }
+
+/* Small utility */
+.preview-container { line-height: 0; position: relative; display: inline-block; }
+.preview-image { width: 100%; height: 120px; object-fit: cover; display: block; }
+.remove-image { position: absolute; top: 6px; right: 6px; background: rgba(0,0,0,0.6); color: white; border: none; border-radius: 50%; width: 28px; height: 28px; display:inline-flex; align-items:center; justify-content:center; cursor:pointer; }

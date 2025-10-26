@@ -593,9 +593,18 @@ main {
 
 .product-image {
     position: relative;
-    padding-top: 100%;
+    /* use aspect-ratio instead of padding-top hack to create a square container
+       This avoids extra layout gaps caused by the padding-top technique. */
+    aspect-ratio: 1 / 1;
     overflow: hidden;
     background: #f8f9fa;
+}
+
+/* Fallback for browsers that don't support aspect-ratio */
+@supports not (aspect-ratio: 1 / 1) {
+    .product-image {
+        padding-top: 100%;
+    }
 }
 
 .product-image img {

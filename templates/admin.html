@@ -185,12 +185,28 @@
             transform: translateY(-5px);
         }
 
+        /* ensure no extra whitespace below images and they cover their container */
+        .product-card {
+            background: white;
+            border-radius: 8px;
+            padding: 1rem;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            transition: transform 0.3s ease;
+        }
+
+        /* Make the product image visually span the full card (cover the top area)
+           while keeping the card's internal padding for text. We use negative
+           horizontal margins equal to the card padding (1rem) so the image
+           reaches the card edges. This removes the visible white gutter above/below. */
         .product-card img {
-            width: 100%;
+            display: block; /* remove inline image baseline gap */
+            width: calc(100% + 2rem); /* extend into the card padding */
+            margin: -1rem -1rem 0 -1rem; /* pull image to card edges, keep top flush */
             height: 200px;
             object-fit: cover;
-            border-radius: 4px;
-            margin-bottom: 1rem;
+            object-position: center;
+            border-top-left-radius: 8px;
+            border-top-right-radius: 8px;
         }
 
         .product-card h3 {
@@ -317,12 +333,20 @@
             padding: 0 2rem;
         }
 
+        /* Keep panes in the flow but visually hide non-active panes to avoid layout jumps */
         .tab-pane {
-            display: none;
+            visibility: hidden;
+            opacity: 0;
+            height: 0;
+            overflow: hidden;
+            transition: opacity 0.3s ease;
         }
 
         .tab-pane.active {
-            display: block;
+            visibility: visible;
+            opacity: 1;
+            height: auto;
+            overflow: visible;
         }
 
         .section-container {
@@ -434,11 +458,16 @@
         .preview-container {
             position: relative;
             display: inline-block;
+            line-height: 0; /* remove baseline gap for inline preview images */
         }
 
         .preview-image {
+            display: block; /* ensure no extra whitespace below preview images */
+            width: 100%;
             max-width: 200px;
-            max-height: 200px;
+            height: 200px;
+            object-fit: cover;
+            object-position: center;
             border-radius: 5px;
             box-shadow: 0 2px 4px rgba(0,0,0,0.1);
         }

@@ -17,6 +17,12 @@ function removeOccasionImage() {
     document.getElementById('occasion-image-preview').innerHTML = '';
 }
 
+// Global editing state for occasions (null when creating a new occasion)
+var editingOccasionId = null;
+var editingProductId = null;
+var editingOfferId = null;
+var editingCategoryId = null;
+
 document.addEventListener('DOMContentLoaded', () => {
     const addProductForm = document.getElementById('addProductForm');
     const addCategoryForm = document.getElementById('addCategoryForm');
@@ -118,10 +124,11 @@ document.addEventListener('DOMContentLoaded', () => {
     addProductForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         
-        // Validate image
+        // Validate image: allow either a newly selected file or an existing image URL (when editing)
         const imageFile = document.getElementById('image-upload').files[0];
-        if (!imageFile) {
-            showMessage('Please select an image for the product', 'error');
+        const existingImageUrl = document.getElementById('image').value;
+        if (!imageFile && !existingImageUrl) {
+            showMessage('Please select an image for the product (or keep the existing one)', 'error');
             return;
         }
         
@@ -159,13 +166,21 @@ document.addEventListener('DOMContentLoaded', () => {
                 formData.delete('discountPercentage');
             }
 
-            const response = await fetch('/api/products', {
-                method: 'POST',
-                body: formData
-            });
+            let response;
+            if (editingProductId) {
+                response = await fetch(`/api/products/${editingProductId}`, {
+                    method: 'PUT',
+                    body: formData
+                });
+            } else {
+                response = await fetch('/api/products', {
+                    method: 'POST',
+                    body: formData
+                });
+            }
 
             const data = await response.json();
-            
+
             if (response.ok) {
                 // Clear the form
                 addProductForm.reset();
@@ -182,6 +197,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 // Show success message
                 showMessage('Product added successfully!', 'success');
                 
+                // Reset editing state if we were editing
+                editingProductId = null;
+                const prodSubmit = addProductForm.querySelector('button[type="submit"]');
+                prodSubmit.textContent = 'Add Product';
                 // Refresh the products list
                 await loadProducts();
             } else {
@@ -206,10 +225,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
         try {
             const formData = new FormData(addCategoryForm);
-            const response = await fetch('/api/categories', {
-                method: 'POST',
-                body: formData
-            });
+            let response;
+            if (editingCategoryId) {
+                response = await fetch(`/api/categories/${editingCategoryId}`, {
+                    method: 'PUT',
+                    body: formData
+                });
+            } else {
+                response = await fetch('/api/categories', {
+                    method: 'POST',
+                    body: formData
+                });
+            }
 
             const result = await response.json();
             if (!response.ok) {
@@ -217,8 +244,11 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             addCategoryForm.reset();
+            editingCategoryId = null;
+            const submitBtn = addCategoryForm.querySelector('button[type="submit"]');
+            submitBtn.textContent = 'Add Category';
             await loadCategories();
-            showMessage('Category added successfully!', 'success');
+            showMessage(editingCategoryId ? 'Category updated successfully!' : 'Category added successfully!', 'success');
         } catch (error) {
             showMessage(error.message, 'error');
             console.error('Error:', error);
@@ -271,19 +301,30 @@ document.addEventListener('DOMContentLoaded', () => {
                 formData.append('products', JSON.stringify(Array.from(selectedProductsList)));
             }
 
-            const response = await fetch('/api/offers', {
-                method: 'POST',
-                body: formData
-            });
+            let response;
+            if (editingOfferId) {
+                response = await fetch(`/api/offers/${editingOfferId}`, {
+                    method: 'PUT',
+                    body: formData
+                });
+            } else {
+                response = await fetch('/api/offers', {
+                    method: 'POST',
+                    body: formData
+                });
+            }
 
             if (response.ok) {
-            const result = await response.json();
-            showMessage('Offer added successfully!', 'success');
+                const result = await response.json();
+                showMessage(editingOfferId ? 'Offer updated successfully!' : 'Offer added successfully!', 'success');
                 e.target.reset();
                 selectedProducts.innerHTML = '';
                 selectedProductsList.clear();
                 document.getElementById('offer-image-preview').innerHTML = '';
                 offerDiscountInput.style.display = 'none';
+                editingOfferId = null;
+                const submitBtn = addOfferForm.querySelector('button[type="submit"]');
+                submitBtn.textContent = 'Add Offer';
                 await loadOffers();
             } else {
                 const error = await response.json();
@@ -331,18 +372,32 @@ document.addEventListener('DOMContentLoaded', () => {
                 formData.append('products', JSON.stringify(Array.from(occasionSelectedProductsList)));
             }
 
-            const response = await fetch('/api/occasions', {
-                method: 'POST',
-                body: formData
-            });
+            let response;
+            if (editingOccasionId) {
+                // Update existing occasion
+                response = await fetch(`/api/occasions/${editingOccasionId}`, {
+                    method: 'PUT',
+                    body: formData
+                });
+            } else {
+                // Create new occasion
+                response = await fetch('/api/occasions', {
+                    method: 'POST',
+                    body: formData
+                });
+            }
 
             if (response.ok) {
                 const result = await response.json();
-                showMessage('Occasion added successfully!', 'success');
+                showMessage(editingOccasionId ? 'Occasion updated successfully!' : 'Occasion added successfully!', 'success');
+                // Reset form and editing state
                 e.target.reset();
                 occasionSelectedProducts.innerHTML = '';
                 occasionSelectedProductsList.clear();
                 document.getElementById('occasion-image-preview').innerHTML = '';
+                editingOccasionId = null;
+                const submitBtn = addOccasionForm.querySelector('button[type="submit"]');
+                submitBtn.textContent = 'Add Occasion';
                 await loadOccasions();
             } else {
                 const error = await response.json();
@@ -374,7 +429,10 @@ document.addEventListener('DOMContentLoaded', () => {
                         ${product.discountPercentage ? `<p class="discount">${product.discountPercentage}% OFF</p>` : ''}
                         <p class="category">${product.category}</p>
                         <p class="description">${product.description}</p>
-                        <button class="delete-button" onclick="deleteProduct(${product.id})">Delete</button>
+                        <div class="product-actions">
+                            <button class="edit-button action-button" onclick="editProduct(${product.id})">Edit</button>
+                            <button class="delete-button action-button" onclick="deleteProduct(${product.id})">Delete</button>
+                        </div>
                     </div>
                 </div>
             `).join('');
@@ -383,6 +441,76 @@ document.addEventListener('DOMContentLoaded', () => {
             console.error('Error:', error);
         }
     }
+
+    // Function to start editing a product
+    async function editProduct(id) {
+        try {
+            const response = await fetch('/api/products');
+            if (!response.ok) throw new Error('Failed to load products');
+            const products = await response.json();
+            const product = products.find(p => p.id === id);
+            if (!product) {
+                showMessage('Product not found', 'error');
+                return;
+            }
+
+            // Activate products tab
+            const tabBtn = document.querySelector('.tab-btn[data-tab="products"]');
+            if (tabBtn) tabBtn.click();
+
+            // Prefill product form
+            document.getElementById('name').value = product.name || '';
+            document.getElementById('price').value = product.price || '';
+            document.getElementById('category').value = product.category || '';
+            document.getElementById('description').value = product.description || '';
+            // If precious_set was stored, try to map back to option value
+            const preciousMapReverse = {
+                'Freshwater White Pearls': 'white',
+                'Freshwater Black Pearls': 'black',
+                'Rarest Pearls': 'rare',
+                'Precious Gemstones': 'gemstones',
+                'South Pacific Shell Pearls': 'south-pacific'
+            };
+            const colorVal = preciousMapReverse[product.precious_set] || '';
+            document.getElementById('productColor').value = colorVal;
+
+            // Show image preview
+            const preview = document.getElementById('image-preview');
+            preview.innerHTML = '';
+            if (product.image) {
+                preview.innerHTML = `
+                    <div class="preview-container">
+                        <img src="${product.image}" alt="Preview" class="preview-image">
+                        <button type="button" class="remove-image" onclick="removeImage()">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+                `;
+                document.getElementById('image').value = product.image;
+            }
+
+            // Discount
+            if (product.discountPercentage) {
+                document.getElementById('hasDiscount').checked = true;
+                document.getElementById('discountInput').style.display = 'block';
+                document.getElementById('discountPercentage').value = product.discountPercentage;
+            } else {
+                document.getElementById('hasDiscount').checked = false;
+                document.getElementById('discountInput').style.display = 'none';
+                document.getElementById('discountPercentage').value = '';
+            }
+
+            editingProductId = id;
+            const submitBtn = addProductForm.querySelector('button[type="submit"]');
+            submitBtn.textContent = 'Update Product';
+            showMessage('Editing product — make changes and click Update', 'success');
+        } catch (err) {
+            console.error(err);
+            showMessage(err.message || 'Failed to start editing product', 'error');
+        }
+    }
+
+    window.editProduct = editProduct;
 
     // Function to load categories
     async function loadCategories() {
@@ -393,7 +521,10 @@ document.addEventListener('DOMContentLoaded', () => {
             categoriesList.innerHTML = categories.map(category => `
                 <div class="category-card" data-id="${category.id}">
                     <h3>${category.name}</h3>
-                    <button class="delete-button" onclick="deleteCategory(${category.id})">Delete</button>
+                    <div class="category-actions">
+                        <button class="edit-button action-button" onclick="editCategory(${category.id})">Edit</button>
+                        <button class="delete-button action-button" onclick="deleteCategory(${category.id})">Delete</button>
+                    </div>
                 </div>
             `).join('');
 
@@ -408,6 +539,35 @@ document.addEventListener('DOMContentLoaded', () => {
             console.error('Error:', error);
         }
     }
+
+        // Edit category
+        async function editCategory(id) {
+            try {
+                const response = await fetch('/api/categories');
+                if (!response.ok) throw new Error('Failed to load categories');
+                const categories = await response.json();
+                const category = categories.find(c => c.id === id);
+                if (!category) {
+                    showMessage('Category not found', 'error');
+                    return;
+                }
+
+                // Activate categories tab
+                const tabBtn = document.querySelector('.tab-btn[data-tab="categories"]');
+                if (tabBtn) tabBtn.click();
+
+                document.getElementById('categoryName').value = category.name || '';
+                editingCategoryId = id;
+                const submitBtn = addCategoryForm.querySelector('button[type="submit"]');
+                submitBtn.textContent = 'Update Category';
+                showMessage('Editing category — make changes and click Update', 'success');
+            } catch (err) {
+                console.error(err);
+                showMessage(err.message || 'Failed to start editing category', 'error');
+            }
+        }
+
+        window.editCategory = editCategory;
 
     // Function to load offers
     async function loadOffers() {
@@ -425,7 +585,10 @@ document.addEventListener('DOMContentLoaded', () => {
                         <p class="tagline">${offer.tagline}</p>
                         ${offer.tag ? `<span class="offer-tag">${offer.tag}</span>` : ''}
                         ${offer.discountPercentage ? `<p class="discount">${offer.discountPercentage}% OFF</p>` : ''}
-                        <button class="delete-button" onclick="deleteOffer(${offer.id})">Delete</button>
+                        <div class="offer-actions">
+                            <button class="edit-button action-button" onclick="editOffer(${offer.id})">Edit</button>
+                            <button class="delete-button action-button" onclick="deleteOffer(${offer.id})">Delete</button>
+                        </div>
                     </div>
                 </div>
             `).join('');
@@ -434,6 +597,100 @@ document.addEventListener('DOMContentLoaded', () => {
             console.error('Error:', error);
         }
     }
+
+    // Function to start editing an offer
+    async function editOffer(id) {
+        try {
+            // Load offers and products (for selected products)
+            const [offersRes, productsRes] = await Promise.all([
+                fetch('/api/offers'),
+                fetch('/api/products')
+            ]);
+            if (!offersRes.ok) throw new Error('Failed to load offers');
+            if (!productsRes.ok) throw new Error('Failed to load products');
+
+            const offers = await offersRes.json();
+            const allProducts = await productsRes.json();
+            const offer = offers.find(o => o.id === id);
+            if (!offer) {
+                showMessage('Offer not found', 'error');
+                return;
+            }
+
+            // Activate offers tab
+            const tabBtn = document.querySelector('.tab-btn[data-tab="offers"]');
+            if (tabBtn) tabBtn.click();
+
+            // Prefill form fields
+            document.getElementById('offerTitle').value = offer.title || '';
+            document.getElementById('offerTagline').value = offer.tagline || '';
+            document.getElementById('offerTag').value = offer.tag || '';
+            document.getElementById('offerImage').value = offer.image || '';
+
+            // Show image preview
+            const preview = document.getElementById('offer-image-preview');
+            preview.innerHTML = '';
+            if (offer.image) {
+                preview.innerHTML = `
+                    <div class="preview-container">
+                        <img src="${offer.image}" alt="Preview" class="preview-image">
+                        <button type="button" class="remove-image" onclick="removeOfferImage()">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+                `;
+            }
+
+            // Populate selected products
+            selectedProducts.innerHTML = '';
+            selectedProductsList.clear();
+            if (Array.isArray(offer.products) && offer.products.length > 0) {
+                for (const pid of offer.products) {
+                    const product = allProducts.find(p => p.id === pid);
+                    if (product) {
+                        // reuse addSelectedProduct UI
+                        selectedProductsList.add(product.id);
+                        const selectedProduct = document.createElement('div');
+                        selectedProduct.className = 'selected-product';
+                        selectedProduct.dataset.productId = product.id;
+                        selectedProduct.innerHTML = `
+                            <div class="product-info">
+                                <div class="product-name">${product.name}</div>
+                                <div class="product-price">₹${product.price}</div>
+                            </div>
+                            <span class="remove-product">×</span>
+                        `;
+                        selectedProduct.querySelector('.remove-product').addEventListener('click', () => {
+                            selectedProductsList.delete(product.id);
+                            selectedProduct.remove();
+                        });
+                        selectedProducts.appendChild(selectedProduct);
+                    }
+                }
+            }
+
+            // Discount
+            if (offer.discountPercentage) {
+                document.getElementById('offerHasDiscount').checked = true;
+                offerDiscountInput.style.display = 'block';
+                document.getElementById('offerDiscountPercentage').value = offer.discountPercentage;
+            } else {
+                document.getElementById('offerHasDiscount').checked = false;
+                offerDiscountInput.style.display = 'none';
+                document.getElementById('offerDiscountPercentage').value = '';
+            }
+
+            editingOfferId = id;
+            const submitBtn = addOfferForm.querySelector('button[type="submit"]');
+            submitBtn.textContent = 'Update Offer';
+            showMessage('Editing offer — make changes and click Update', 'success');
+        } catch (err) {
+            console.error(err);
+            showMessage(err.message || 'Failed to start editing offer', 'error');
+        }
+    }
+
+    window.editOffer = editOffer;
 
     // Function to load occasions
     async function loadOccasions() {
@@ -449,7 +706,10 @@ document.addEventListener('DOMContentLoaded', () => {
                     <div class="occasion-details">
                         <h3>${occasion.name}</h3>
                         ${occasion.tagline ? `<p class="tagline">${occasion.tagline}</p>` : ''}
-                        <button class="delete-button" onclick="deleteOccasion(${occasion.id})">Delete</button>
+                    </div>
+                    <div class="occasion-actions">
+                        <button class="edit-button action-button" onclick="editOccasion(${occasion.id})">Edit</button>
+                        <button class="delete-button action-button" onclick="deleteOccasion(${occasion.id})">Delete</button>
                     </div>
                 </div>
             `).join('');
@@ -688,6 +948,96 @@ document.addEventListener('DOMContentLoaded', () => {
             occasionSearchResults.style.display = 'none';
         }
     });
+
+    // Function to start editing an occasion (scoped inside DOMContentLoaded so it can use helpers)
+    async function editOccasion(id) {
+        try {
+            // Ensure we have the occasions list and product details
+            const [occasionsRes, productsRes] = await Promise.all([
+                fetch('/api/occasions'),
+                fetch('/api/products')
+            ]);
+
+            if (!occasionsRes.ok) throw new Error('Failed to load occasions');
+            if (!productsRes.ok) throw new Error('Failed to load products');
+
+            const occasions = await occasionsRes.json();
+            const allProducts = await productsRes.json();
+
+            const occasion = occasions.find(o => o.id === id);
+            if (!occasion) {
+                showMessage('Occasion not found', 'error');
+                return;
+            }
+
+            // Activate occasions tab so the form is visible
+            const tabBtn = document.querySelector('.tab-btn[data-tab="occasions"]');
+            if (tabBtn) tabBtn.click();
+
+            // Prefill form fields
+            document.getElementById('occasionName').value = occasion.name || '';
+            document.getElementById('occasionTagline').value = occasion.tagline || '';
+            document.getElementById('occasionImage').value = occasion.image || '';
+
+            // Show preview
+            const preview = document.getElementById('occasion-image-preview');
+            preview.innerHTML = '';
+            if (occasion.image) {
+                preview.innerHTML = `
+                    <div class="preview-container">
+                        <img src="${occasion.image}" alt="Preview" class="preview-image">
+                        <button type="button" class="remove-image" onclick="removeOccasionImage()">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+                `;
+            }
+
+            // Populate selected products for this occasion
+            const occasionSelectedProductsEl = document.getElementById('occasionSelectedProducts');
+            occasionSelectedProductsEl.innerHTML = '';
+            occasionSelectedProductsList.clear();
+            if (Array.isArray(occasion.products) && occasion.products.length > 0) {
+                for (const pid of occasion.products) {
+                    const product = allProducts.find(p => p.id === pid);
+                    if (product) {
+                        // reuse the same UI as addOccasionSelectedProduct without relying on closure
+                        if (!occasionSelectedProductsList.has(product.id)) {
+                            occasionSelectedProductsList.add(product.id);
+                            const selectedProduct = document.createElement('div');
+                            selectedProduct.className = 'selected-product';
+                            selectedProduct.dataset.productId = product.id;
+                            selectedProduct.innerHTML = `
+                                <div class="product-info">
+                                    <div class="product-name">${product.name}</div>
+                                    <div class="product-price">₹${product.price}</div>
+                                </div>
+                                <span class="remove-product">×</span>
+                            `;
+                            selectedProduct.querySelector('.remove-product').addEventListener('click', () => {
+                                occasionSelectedProductsList.delete(product.id);
+                                selectedProduct.remove();
+                            });
+                            occasionSelectedProductsEl.appendChild(selectedProduct);
+                        }
+                    }
+                }
+            }
+
+            // Set editing state
+            editingOccasionId = id;
+            const submitBtn = document.getElementById('addOccasionForm').querySelector('button[type="submit"]');
+            submitBtn.textContent = 'Update Occasion';
+            showMessage('Editing occasion — make changes and click Update', 'success');
+        } catch (err) {
+            console.error(err);
+            showMessage(err.message || 'Failed to start editing', 'error');
+        }
+    }
+
+    // expose editOccasion to global scope so inline onclick in templates works
+    window.editOccasion = editOccasion;
+
 });
 
 // Function to delete product
@@ -778,114 +1128,6 @@ async function deleteOccasion(id) {
     }
 }
 
-// Add styles for message animations
-const style = document.createElement('style');
-style.textContent = `
-    @keyframes slideIn {
-        from { transform: translateX(100%); opacity: 0; }
-        to { transform: translateX(0); opacity: 1; }
-    }
-    @keyframes slideOut {
-        from { transform: translateX(0); opacity: 1; }
-        to { transform: translateX(100%); opacity: 0; }
-    }
-    .message {
-        font-weight: 500;
-    }
-    .message.success {
-        background-color: #dff0d8;
-        color: #3c763d;
-        border: 1px solid #d6e9c6;
-    }
-    .message.error {
-        background-color: #f2dede;
-        color: #a94442;
-        border: 1px solid #ebccd1;
-    }
-`;
-document.head.appendChild(style);
 
-// Add CSS for occasion cards
-const occasionStyles = document.createElement('style');
-occasionStyles.textContent = `
-    .occasion-card {
-        background: white;
-        border-radius: 8px;
-        overflow: hidden;
-        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-        margin-bottom: 1rem;
-        display: flex;
-        align-items: center;
-        padding: 1rem;
-    }
 
-    .occasion-image {
-        width: 100px;
-        height: 100px;
-        border-radius: 8px;
-        overflow: hidden;
-        margin-right: 1rem;
-    }
-
-    .occasion-image img {
-        width: 100%;
-        height: 100%;
-        object-fit: cover;
-    }
-
-    .occasion-details {
-        flex: 1;
-    }
-
-    .occasion-details h3 {
-        margin: 0 0 0.5rem 0;
-        color: #2c3e50;
-    }
-
-    .occasion-details .tagline {
-        color: #666;
-        font-style: italic;
-        margin: 0.5rem 0;
-    }
-
-    .delete-button {
-        background-color: #e74c3c;
-        color: white;
-        border: none;
-        padding: 0.5rem 1rem;
-        border-radius: 4px;
-        cursor: pointer;
-        transition: background-color 0.3s ease;
-    }
-
-    .delete-button:hover {
-        background-color: #c0392b;
-    }
-
-    /* Add styles for offer tag */
-    .offer-tag {
-        display: inline-block;
-        background-color: #3498db;
-        color: white;
-        padding: 0.3rem 0.8rem;
-        border-radius: 4px;
-        font-size: 0.9rem;
-        margin: 0.5rem 0;
-        font-weight: 500;
-    }
-
-    .offer-card .tagline {
-        color: #666;
-        font-style: italic;
-        margin: 0.5rem 0;
-        font-size: 0.9rem;
-    }
-
-    .offer-card .discount {
-        color: #e74c3c;
-        font-weight: bold;
-        font-size: 1.2rem;
-        margin: 0.5rem 0;
-    }
-`;
-document.head.appendChild(occasionStyles); 
+// centralized styles moved into static/css/admin.css for maintainability
